@@ -439,6 +439,29 @@ begin
 end;
 $$;
 
+-- 아이디 중복/사용 가능 여부 확인 (jjapshoong 등 예약 아이디 포함)
+create or replace function public.acct_check_username(p_username text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_username text := lower(btrim(coalesce(p_username, '')));
+begin
+  if v_username !~ '^[a-z0-9_]{3,20}$' then
+    return jsonb_build_object('available', false);
+  end if;
+  if v_username in ('admin','jjapshoong','signup','login','api','www','root',
+                    'support','help','official','system','null','undefined',
+                    'room','home','index','assets','config','supabase','github') then
+    return jsonb_build_object('available', false);
+  end if;
+  return jsonb_build_object('available',
+    not exists (select 1 from public.acct_accounts where username = v_username));
+end;
+$$;
+
 -- ---------- 가입 / 계정 로그인 RPC ----------
 
 create or replace function public.acct_signup(
@@ -858,6 +881,7 @@ revoke execute on function
   public.acct_list_codes(text), public.acct_set_owner(text, text),
   public.acct_admin_overview(text), public.acct_delete_account(text, text),
   public.acct_delete_report(text, uuid),
+  public.acct_check_username(text),
   public.acct_signup(text, text, text), public.acct_account_login(text, text),
   public.acct_account_logout(text), public.acct_verify_account(text, text),
   public.acct_get_room(text), public.acct_increment_view(text),
@@ -875,6 +899,7 @@ grant execute on function
   public.acct_list_codes(text), public.acct_set_owner(text, text),
   public.acct_admin_overview(text), public.acct_delete_account(text, text),
   public.acct_delete_report(text, uuid),
+  public.acct_check_username(text),
   public.acct_signup(text, text, text), public.acct_account_login(text, text),
   public.acct_account_logout(text), public.acct_verify_account(text, text),
   public.acct_get_room(text), public.acct_increment_view(text),

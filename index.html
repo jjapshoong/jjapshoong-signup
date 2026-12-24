@@ -319,6 +319,12 @@
   }
   .list-item .remain { font-size: 13.5px; font-weight: 700; color: #4648b8; }
   .list-item .remain.expired, .list-item .remain.used { color: #9a9aa5; }
+  .code-toggle {
+    border: 0; background: #f1f1f4; color: #55555f; cursor: pointer;
+    width: 30px; height: 30px; border-radius: 9px; font-size: 20px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .code-detail { margin-top: 6px; }
   .badge {
     flex: 0 0 auto; font-size: 11.5px; font-weight: 800; color: #4648b8;
     background: #eef0fb; border: 1px solid #d9dcf5; border-radius: 999px;
@@ -485,7 +491,8 @@
     <div class="field-label">아이디 (영문 소문자·숫자·밑줄 3~20자)</div>
     <input class="text-input" id="signupUsername" type="text" maxlength="20"
            placeholder="예: my_room" autocomplete="off" autocapitalize="none">
-    <div class="addr-preview" id="signupAddrPreview">jjapshoong.github.io/jjapshoong-signup/?room=아이디</div>
+    <div class="addr-preview" id="signupAddrPreview">jjapshoong.github.io/아이디</div>
+    <div class="desc" id="signupUsernameCheck"></div>
     <div class="field-label">비밀번호</div>
     <input class="text-input" id="signupPassword" type="password" placeholder="비밀번호 (4자 이상)"
            autocomplete="new-password">
@@ -597,7 +604,7 @@
                    cfg.supabaseAnonKey && cfg.supabaseAnonKey.indexOf('__') !== 0;
   var MAX_FILE = 5 * 1024 * 1024;
   var MAX_VIDEO = 10 * 1024 * 1024;
-  var SITE_ADDR = 'jjapshoong.github.io/jjapshoong-signup/';
+  var SITE_ADDR = 'jjapshoong.github.io/';
 
   var roomUsername = null;      // 지금 보고 있는 방 아이디 (null = 첫 화면)
   var state = null;             // 방 상태
@@ -676,17 +683,18 @@
     fitViewport();
   }
   function goRoom(username) {
-    history.pushState(null, '', '?room=' + encodeURIComponent(username));
+    history.pushState(null, '', '/' + encodeURIComponent(username));
     enterRoom(username);
   }
   function goHome() {
-    history.pushState(null, '', location.pathname);
+    history.pushState(null, '', '/');
     showHome();
   }
   window.addEventListener('popstate', function () { route(); });
 
   function route() {
     var m = /[?&]room=([^&]+)/.exec(location.search);
+    if (!m) { var pm = /^\/([a-z0-9_]{3,20})\/?$/.exec(location.pathname); if (pm) m = pm; }
     if (m) enterRoom(decodeURIComponent(m[1]).toLowerCase());
     else showHome();
   }
@@ -807,7 +815,7 @@
     $('menuProfile').src = profileSrc();
     $('menuRoomName').textContent = s.room_title || '';
     $('menuIntro').textContent = s.intro || '';
-    $('menuAddress').textContent = SITE_ADDR + '?room=' + roomUsername;
+    $('menuAddress').textContent = SITE_ADDR + roomUsername;
     $('statViews').textContent = String(state.counts.views || 0);
     $('statQuestions').textContent = String(state.counts.questions || 0);
     $('statAnswers').textContent = String(state.counts.answers || 0);
@@ -1097,7 +1105,7 @@
   $('menuBtn').addEventListener('click', function () { $('menu').classList.add('open'); });
   $('menuClose').addEventListener('click', function () { $('menu').classList.remove('open'); });
   $('menuAddress').addEventListener('click', function () {
-    var addr = 'https://' + SITE_ADDR + '?room=' + roomUsername;
+    var addr = 'https://' + SITE_ADDR + roomUsername;
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(addr).then(function () {
         toast('방 주소를 복사했어요.');
@@ -1154,10 +1162,30 @@
   $('signupCode').addEventListener('input', function () {
     this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   });
+  var usernameCheckTimer = null;
+  var usernameTaken = false;
   $('signupUsername').addEventListener('input', function () {
     this.value = this.value.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20);
     $('signupAddrPreview').textContent =
-      SITE_ADDR + '?room=' + (this.value || '아이디');
+      SITE_ADDR + (this.value || '아이디');
+    usernameTaken = false;
+    var checkEl = $('signupUsernameCheck');
+    checkEl.textContent = '';
+    clearTimeout(usernameCheckTimer);
+    var name = this.value;
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) return;
+    usernameCheckTimer = setTimeout(function () {
+      rpc('acct_check_username', { p_username: name })
+        .then(function (res) {
+          if ($('signupUsername').value !== name) return;
+          usernameTaken = !res.available;
+          checkEl.textContent = res.available
+            ? '쓸 수 있는 아이디예요.'
+            : '이미 있는 아이디예요. 다른 아이디를 정해 주세요.';
+          checkEl.style.color = res.available ? '#2f9e44' : '#e5484d';
+        })
+        .catch(function () {});
+    }, 350);
   });
   $('signupSubmit').addEventListener('click', function () {
     var code = $('signupCode').value.trim();
@@ -1168,6 +1196,7 @@
       toast('아이디는 영문 소문자·숫자·밑줄(_) 3~20자로 정해 주세요.');
       return;
     }
+    if (usernameTaken) { toast('이미 있는 아이디예요. 다른 아이디를 정해 주세요.'); return; }
     if (!pw || pw.length < 4) { toast('비밀번호는 4자 이상으로 정해 주세요.'); return; }
     $('signupSubmit').disabled = true;
     rpc('acct_signup', { p_code: code, p_username: username, p_password: pw })
@@ -1176,7 +1205,7 @@
         closeSheet('signupBackdrop');
         $('signupCode').value = '';
         $('signupPassword').value = '';
-        toast('가입했어요! 내 주소는 ' + SITE_ADDR + '?room=' + res.username + ' 예요.');
+        toast('가입했어요! 내 주소는 ' + SITE_ADDR + res.username + ' 예요.');
         goRoom(res.username);
         // 토큰이 이미 있으니 주인 화면으로 바로 표시
         setTimeout(function () { isRoomOwner = true; render(); }, 0);
@@ -1424,7 +1453,7 @@
       top.appendChild(codeEl);
       var remain = el('div', 'remain');
       if (c.used_at) {
-        remain.textContent = '사용됨' + (c.used_by_username ? ' · ' + c.used_by_username : '');
+        remain.textContent = '사용됨';
         remain.classList.add('used');
       } else {
         var left = Math.floor((new Date(c.expires_at).getTime() - now) / 1000);
@@ -1438,7 +1467,24 @@
         }
       }
       top.appendChild(remain);
-      item.appendChild(top);
+      if (c.used_at) {
+        var toggle = el('button', 'code-toggle', '›');
+        toggle.setAttribute('aria-label', '사용한 아이디 보기');
+        top.appendChild(toggle);
+        item.appendChild(top);
+        var detail = el('div', 'sub code-detail',
+          (c.used_by_username ? '@' + c.used_by_username + ' 아이디가 사용했어요.' : '사용한 아이디 기록이 없어요.') +
+          '\n사용 ' + formatDate(c.used_at));
+        detail.style.display = 'none';
+        toggle.addEventListener('click', function () {
+          var open = detail.style.display !== 'none';
+          detail.style.display = open ? 'none' : '';
+          toggle.textContent = open ? '›' : '‹';
+        });
+        item.appendChild(detail);
+      } else {
+        item.appendChild(top);
+      }
       box.appendChild(item);
     });
   }
@@ -1514,7 +1560,7 @@
       if (a.reports > 0) top.appendChild(el('span', 'badge report', '신고 ' + a.reports));
       item.appendChild(top);
       item.appendChild(el('div', 'sub',
-        SITE_ADDR + '?room=' + a.username +
+        SITE_ADDR + a.username +
         '\n조회수 ' + (a.views || 0) + ' · 질문 ' + (a.questions || 0) +
         ' · 답변 ' + (a.answers || 0) + ' · 가입 ' + formatDate(a.created_at)));
       var actions = el('div', 'actions');
