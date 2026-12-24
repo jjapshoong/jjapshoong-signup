@@ -1489,10 +1489,23 @@
 
     var accountBox = $('accountList');
     accountBox.textContent = '';
-    var accounts = data.accounts || [];
-    if (!accounts.length) {
-      accountBox.appendChild(el('div', 'list-empty', '아직 가입한 계정이 없어요.'));
-    }
+    var accounts = (data.accounts || []).filter(function (a) {
+      return a.username !== 'jjapshoong';
+    });
+    var adminItem = el('div', 'list-item');
+    var adminTop = el('div', 'top');
+    adminTop.appendChild(el('div', 'main', '짭슝 (@jjapshoong)'));
+    adminTop.appendChild(el('span', 'badge', '관리자 계정'));
+    adminItem.appendChild(adminTop);
+    adminItem.appendChild(el('div', 'sub', 'jjapshoong.github.io/jjapshoong/'));
+    var adminActions = el('div', 'actions');
+    var adminVisit = el('button', 'small-btn gray', '방 보기');
+    adminVisit.addEventListener('click', function () {
+      window.open('https://jjapshoong.github.io/jjapshoong/', '_blank');
+    });
+    adminActions.appendChild(adminVisit);
+    adminItem.appendChild(adminActions);
+    accountBox.appendChild(adminItem);
     accounts.forEach(function (a) {
       var item = el('div', 'list-item');
       var top = el('div', 'top');
