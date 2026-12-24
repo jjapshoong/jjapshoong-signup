@@ -325,6 +325,14 @@
     display: flex; align-items: center; justify-content: center; flex: none;
   }
   .code-detail { margin-top: 6px; }
+  .code-pager { display: flex; align-items: center; gap: 10px; }
+  .code-pager-center { flex: 1; min-width: 0; }
+  .code-nav {
+    border: 0; background: #f1f1f4; color: #55555f; cursor: pointer;
+    width: 34px; height: 34px; border-radius: 10px; font-size: 22px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; flex: none;
+  }
+  .code-nav:disabled { opacity: .35; cursor: default; }
   .badge {
     flex: 0 0 auto; font-size: 11.5px; font-weight: 800; color: #4648b8;
     background: #eef0fb; border: 1px solid #d9dcf5; border-radius: 999px;
@@ -1437,6 +1445,7 @@
       .then(function () { $('issueCodeBtn').disabled = false; });
   });
 
+  var usedCodeIndex = 0;
   function renderCodeList() {
     var box = $('codeList');
     if (!box) return;
@@ -1446,45 +1455,58 @@
       return;
     }
     var now = Date.now();
-    currentCodes.forEach(function (c) {
+    var used = currentCodes.filter(function (c) { return c.used_at; });
+    var unused = currentCodes.filter(function (c) { return !c.used_at; });
+
+    if (used.length) {
+      if (usedCodeIndex >= used.length) usedCodeIndex = used.length - 1;
+      if (usedCodeIndex < 0) usedCodeIndex = 0;
+      var c = used[usedCodeIndex];
+      var pager = el('div', 'list-item code-pager');
+      var prev = el('button', 'code-nav', '‹');
+      prev.setAttribute('aria-label', '이전 코드');
+      prev.disabled = usedCodeIndex <= 0;
+      prev.addEventListener('click', function () {
+        if (usedCodeIndex > 0) { usedCodeIndex--; renderCodeList(); }
+      });
+      var center = el('div', 'code-pager-center');
+      var top = el('div', 'top');
+      top.appendChild(el('div', 'main code-big', c.code));
+      var remain = el('div', 'remain used', '사용됨');
+      top.appendChild(remain);
+      center.appendChild(top);
+      center.appendChild(el('div', 'sub code-detail',
+        (c.used_by_username ? '@' + c.used_by_username + ' 아이디가 사용했어요.' : '사용한 아이디 기록이 없어요.') +
+        '\n사용 ' + formatDate(c.used_at) +
+        (used.length > 1 ? '\n' + (usedCodeIndex + 1) + ' / ' + used.length : '')));
+      var next = el('button', 'code-nav', '›');
+      next.setAttribute('aria-label', '다음 코드');
+      next.disabled = usedCodeIndex >= used.length - 1;
+      next.addEventListener('click', function () {
+        if (usedCodeIndex < used.length - 1) { usedCodeIndex++; renderCodeList(); }
+      });
+      if (used.length > 1) pager.appendChild(prev);
+      pager.appendChild(center);
+      if (used.length > 1) pager.appendChild(next);
+      box.appendChild(pager);
+    }
+
+    unused.forEach(function (c) {
       var item = el('div', 'list-item');
       var top = el('div', 'top');
-      var codeEl = el('div', 'main code-big', c.code);
-      top.appendChild(codeEl);
+      top.appendChild(el('div', 'main code-big', c.code));
       var remain = el('div', 'remain');
-      if (c.used_at) {
-        remain.textContent = '사용됨';
-        remain.classList.add('used');
+      var left = Math.floor((new Date(c.expires_at).getTime() - now) / 1000);
+      if (left <= 0) {
+        remain.textContent = '만료됨';
+        remain.classList.add('expired');
       } else {
-        var left = Math.floor((new Date(c.expires_at).getTime() - now) / 1000);
-        if (left <= 0) {
-          remain.textContent = '만료됨';
-          remain.classList.add('expired');
-        } else {
-          var mm = Math.floor(left / 60);
-          var ss = left % 60;
-          remain.textContent = mm + '분 ' + (ss < 10 ? '0' : '') + ss + '초 남음';
-        }
+        var mm = Math.floor(left / 60);
+        var ss = left % 60;
+        remain.textContent = mm + '분 ' + (ss < 10 ? '0' : '') + ss + '초 남음';
       }
       top.appendChild(remain);
-      if (c.used_at) {
-        var toggle = el('button', 'code-toggle', '›');
-        toggle.setAttribute('aria-label', '사용한 아이디 보기');
-        top.appendChild(toggle);
-        item.appendChild(top);
-        var detail = el('div', 'sub code-detail',
-          (c.used_by_username ? '@' + c.used_by_username + ' 아이디가 사용했어요.' : '사용한 아이디 기록이 없어요.') +
-          '\n사용 ' + formatDate(c.used_at));
-        detail.style.display = 'none';
-        toggle.addEventListener('click', function () {
-          var open = detail.style.display !== 'none';
-          detail.style.display = open ? 'none' : '';
-          toggle.textContent = open ? '›' : '‹';
-        });
-        item.appendChild(detail);
-      } else {
-        item.appendChild(top);
-      }
+      item.appendChild(top);
       box.appendChild(item);
     });
   }
