@@ -87,6 +87,17 @@
   #photoPreview .label { font-size: 13.5px; color: #6b6b76; flex: 1; }
   #photoRemove { color: #e5484d; font-size: 20px; font-weight: 700; width: 36px; height: 36px; }
 
+  #replyBar {
+    display: none; flex: 0 0 auto; align-items: flex-start; gap: 8px;
+    padding: 10px 14px 2px; background: #fff;
+  }
+  #replyBar .reply-texts { flex: 1; min-width: 0; }
+  #replyBar .reply-title { font-size: 14.5px; font-weight: 800; color: #1c1c22; }
+  #replyBar .reply-question {
+    font-size: 13px; color: #8b8b98; margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #replyBarClose { color: #8b8b98; font-size: 20px; font-weight: 700; width: 32px; height: 32px; flex: none; }
   /* 하단바 */
   #composer {
     flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
@@ -383,6 +394,14 @@
     <img id="photoPreviewImg" alt="첨부 사진 미리보기">
     <div class="label" id="photoPreviewLabel">사진이 첨부됐어요</div>
     <button id="photoRemove" aria-label="첨부 빼기">×</button>
+  </div>
+
+  <div id="replyBar">
+    <div class="reply-texts">
+      <div class="reply-title">답장하기</div>
+      <div class="reply-question" id="replyQuestion"></div>
+    </div>
+    <button id="replyBarClose" aria-label="답장 취소">×</button>
   </div>
 
   <footer id="composer">
@@ -955,7 +974,10 @@
   function startReply(questionId) {
     replyTargetId = questionId;
     $('msgInput').placeholder = '답변을 입력하세요';
-    $('sendBtn').textContent = '답변하기';
+    $('sendBtn').textContent = '답장하기';
+    var rq = (state.questions || []).filter(function (q) { return q.id === questionId; })[0];
+    $('replyQuestion').textContent = rq ? (rq.body || '사진 질문') : '';
+    $('replyBar').style.display = 'flex';
     $('cancelReplyBtn').style.display = 'block';
     clearPhoto();
     $('msgInput').focus();
@@ -965,7 +987,13 @@
     $('msgInput').placeholder = '익명으로 질문하기';
     $('sendBtn').textContent = '질문하기';
     $('cancelReplyBtn').style.display = 'none';
+    $('replyBar').style.display = 'none';
   }
+  $('replyBarClose').addEventListener('click', function () {
+    cancelReply();
+    $('msgInput').value = '';
+    growInput();
+  });
   $('cancelReplyBtn').addEventListener('click', function () {
     cancelReply();
     $('msgInput').value = '';
