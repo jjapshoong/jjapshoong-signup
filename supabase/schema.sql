@@ -23,6 +23,7 @@ create table if not exists public.acct_accounts (
   intro text not null default '자유롭게 질문을 남겨주세요!',
   profile_data text,
   bg_data text,
+  bgm_data text,
   views bigint not null default 0,
   created_at timestamptz not null default now()
 );
@@ -631,6 +632,7 @@ begin
       'intro', v_account.intro,
       'profile_data', v_account.profile_data,
       'bg_data', v_account.bg_data,
+      'bgm_data', v_account.bgm_data,
       'views', v_account.views
     ),
     'questions', v_questions,
@@ -790,7 +792,8 @@ create or replace function public.acct_update_custom(
   p_room_title text,
   p_intro text,
   p_profile_data text,
-  p_bg_data text
+  p_bg_data text,
+  p_bgm_data text default null
 )
 returns jsonb
 language plpgsql
@@ -819,6 +822,12 @@ begin
     raise exception '배경 사진 형식이 올바르지 않거나 너무 커요.';
   end if;
 
+  if p_bgm_data is not null and p_bgm_data <> ''
+     and (length(p_bgm_data) > 7500000
+          or p_bgm_data !~ '^data:audio/(mpeg|mp4|x-m4a|ogg|wav|webm);base64,') then
+    raise exception '배경음 파일은 MP3·M4A·OGG·WAV 5MB 이하만 넣을 수 있어요.';
+  end if;
+
   update public.acct_accounts
      set room_title = v_title,
          intro = v_intro,
@@ -829,7 +838,11 @@ begin
          bg_data = case
            when p_bg_data is null then bg_data
            when p_bg_data = '' then null
-           else p_bg_data end
+           else p_bg_data end,
+         bgm_data = case
+           when p_bgm_data is null then bgm_data
+           when p_bgm_data = '' then null
+           else p_bgm_data end
    where id = v_account_id
   returning * into v_account;
 
@@ -838,6 +851,7 @@ begin
     'intro', v_account.intro,
     'profile_data', v_account.profile_data,
     'bg_data', v_account.bg_data,
+    'bgm_data', v_account.bgm_data,
     'views', v_account.views
   );
 end;
@@ -888,7 +902,7 @@ revoke execute on function
   public.acct_post_question(text, text, text),
   public.acct_add_answer(text, uuid, text, text),
   public.acct_delete_question(text, uuid), public.acct_delete_answer(text, uuid),
-  public.acct_update_custom(text, text, text, text, text),
+  public.acct_update_custom(text, text, text, text, text, text),
   public.acct_report_room(text, text)
   from public;
 
@@ -906,6 +920,6 @@ grant execute on function
   public.acct_post_question(text, text, text),
   public.acct_add_answer(text, uuid, text, text),
   public.acct_delete_question(text, uuid), public.acct_delete_answer(text, uuid),
-  public.acct_update_custom(text, text, text, text, text),
+  public.acct_update_custom(text, text, text, text, text, text),
   public.acct_report_room(text, text)
   to anon, authenticated;
