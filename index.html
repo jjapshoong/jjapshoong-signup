@@ -1319,19 +1319,27 @@
 
   /* ---------- 배경음 파일 ---------- */
   var bgmPlaying = false;
+  var bgmData = null;
+  var bgmFetchedFor = null;
   var bgmAudio = null;
   function renderBgm() {
     var btn = $('bgmBtn');
-    var has = !!(state.settings && state.settings.bgm_data);
+    if (roomUsername && bgmFetchedFor !== roomUsername) {
+      bgmFetchedFor = roomUsername;
+      bgmData = null;
+      rpc('acct_get_bgm', { p_username: roomUsername })
+        .then(function (d) { bgmData = d || null; renderBgm(); }).catch(function () {});
+    }
+    var has = !!bgmData;
     btn.style.display = has ? 'block' : 'none';
     if (!has && bgmPlaying) stopBgm();
     btn.classList.toggle('playing', bgmPlaying);
     btn.textContent = bgmPlaying ? '❚❚' : '♪';
   }
   function startBgm() {
-    if (!state.settings.bgm_data) return;
+    if (!bgmData) return;
     if (!bgmAudio) { bgmAudio = new Audio(); bgmAudio.loop = true; }
-    if (bgmAudio.src !== state.settings.bgm_data) bgmAudio.src = state.settings.bgm_data;
+    if (bgmAudio.src !== bgmData) bgmAudio.src = bgmData;
     bgmAudio.play().catch(function () { toast('재생하지 못했어요.'); });
     bgmPlaying = true;
     renderBgm();
@@ -1351,7 +1359,7 @@
     pendingProfile = undefined;
     pendingBg = undefined;
     pendingBgmData = undefined;
-    $('bgmFileLabel').textContent = state.settings.bgm_data ? '배경음이 저장돼 있어요.' : '';
+    $('bgmFileLabel').textContent = bgmData ? '배경음이 저장돼 있어요.' : '';
     $('customTitle').value = state.settings.room_title || '';
     $('customIntro').value = state.settings.intro || '';
     $('customProfileThumb').src = profileSrc();
@@ -1425,7 +1433,7 @@
       p_bg_data: pendingBg === undefined ? null : pendingBg,
       p_bgm_data: pendingBgmData === undefined ? null : pendingBgmData
     }).then(function (settings) {
-      if (settings) state.settings = settings;
+      if (settings) { state.settings = settings; if (settings.bgm_data !== undefined) bgmData = settings.bgm_data; }
       closeSheet('customBackdrop');
       render();
       toast('저장했어요.');

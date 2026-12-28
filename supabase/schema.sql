@@ -632,7 +632,7 @@ begin
       'intro', v_account.intro,
       'profile_data', v_account.profile_data,
       'bg_data', v_account.bg_data,
-      'bgm_data', v_account.bgm_data,
+      'bgm_data', null,
       'views', v_account.views
     ),
     'questions', v_questions,
@@ -646,6 +646,13 @@ begin
   );
 end;
 $$;
+
+create or replace function public.acct_get_bgm(p_username text)
+returns text
+language sql
+security definer
+set search_path = public, extensions
+as $$ select bgm_data from public.acct_accounts where username = lower(btrim(coalesce(p_username, ''))) $$;
 
 create or replace function public.acct_increment_view(p_username text)
 returns bigint
@@ -898,7 +905,7 @@ revoke execute on function
   public.acct_check_username(text),
   public.acct_signup(text, text, text), public.acct_account_login(text, text),
   public.acct_account_logout(text), public.acct_verify_account(text, text),
-  public.acct_get_room(text), public.acct_increment_view(text),
+  public.acct_get_room(text), public.acct_get_bgm(text), public.acct_increment_view(text),
   public.acct_post_question(text, text, text),
   public.acct_add_answer(text, uuid, text, text),
   public.acct_delete_question(text, uuid), public.acct_delete_answer(text, uuid),
@@ -916,7 +923,7 @@ grant execute on function
   public.acct_check_username(text),
   public.acct_signup(text, text, text), public.acct_account_login(text, text),
   public.acct_account_logout(text), public.acct_verify_account(text, text),
-  public.acct_get_room(text), public.acct_increment_view(text),
+  public.acct_get_room(text), public.acct_get_bgm(text), public.acct_increment_view(text),
   public.acct_post_question(text, text, text),
   public.acct_add_answer(text, uuid, text, text),
   public.acct_delete_question(text, uuid), public.acct_delete_answer(text, uuid),
