@@ -601,6 +601,16 @@
     <div class="field-label">소개</div>
     <textarea class="text-input" id="customIntro" maxlength="200"></textarea>
 
+<div class="field-label">배경음 파일 (MP3·M4A·OGG·WAV, 5MB 이하)</div>
+    <div class="custom-img-row">
+      <div class="btns">
+        <button class="small-btn" id="bgmPickBtn">파일 고르기</button>
+        <button class="small-btn gray" id="bgmRemoveBtn">배경음 없애기</button>
+      </div>
+    </div>
+    <div class="desc" id="bgmFileLabel"></div>
+    <input type="file" id="bgmFile" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" hidden>
+
     <div class="field-label">배경화면</div>
     <div class="custom-img-row">
       <img class="thumb rect" id="customBgThumb" alt="배경화면 미리보기">
@@ -611,15 +621,6 @@
     </div>
     <input type="file" id="bgFile" accept="image/*" hidden>
 
-    <div class="field-label">배경음 파일 (MP3·M4A·OGG·WAV, 5MB 이하)</div>
-    <div class="custom-img-row">
-      <div class="btns">
-        <button class="small-btn" id="bgmPickBtn">파일 고르기</button>
-        <button class="small-btn gray" id="bgmRemoveBtn">배경음 없애기</button>
-      </div>
-    </div>
-    <div class="desc" id="bgmFileLabel"></div>
-    <input type="file" id="bgmFile" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/ogg,audio/wav,.mp3,.m4a,.ogg,.wav" hidden>
 
     <button class="primary" id="customSave">저장하기</button>
     <button class="ghost" id="customCancel">닫기</button>
